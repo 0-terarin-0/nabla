@@ -15,6 +15,7 @@ use rayon::prelude::*;
 use serde::Serialize;
 use zip::write::SimpleFileOptions;
 
+use crate::flight_data::{FlightData, build_flight_data};
 use crate::parameter::Parameter;
 use crate::post_process::{export_csv, export_kml, export_loop_kml, magnetic_north_index, ned2llh};
 use crate::solver::{solve_parachute, solve_trajectory};
@@ -54,6 +55,8 @@ pub struct SimulationResult {
     pub mag_dec: f64,
     /// Total impulse of the thrust curve used [N·s].
     pub total_impulse: f64,
+    /// Time history of derived flight quantities for charts (nominal runs only).
+    pub flight_data: Option<FlightData>,
 }
 
 /// Run a simulation.
@@ -88,11 +91,12 @@ pub fn run_simulation(
 
     let mut north_wind_points = Vec::new();
     let mut north_wind_points_traj = Vec::new();
+    let mut flight_data = None;
 
     if is_loop {
         (north_wind_points, north_wind_points_traj) = run_loop(&param, dir_path)?;
     } else {
-        run_nominal(&param, dir_path)?;
+        flight_data = Some(run_nominal(&param, dir_path)?);
     }
 
     let (zip_bytes, kml_files) = collect_outputs(dir_path)?;
@@ -110,6 +114,7 @@ pub fn run_simulation(
         north_wind_points_traj,
         mag_dec: param.launch.mag_dec,
         total_impulse: param.engine.total_impulse,
+        flight_data,
     })
 }
 
@@ -241,8 +246,8 @@ fn run_loop(param: &Parameter, dir: &Path) -> Result<(Vec<NorthWindPoint>, Vec<N
     Ok((north_points, north_points_traj))
 }
 
-/// Single nominal flight.
-fn run_nominal(param: &Parameter, dir: &Path) -> Result<()> {
+/// Single nominal flight. Returns derived flight data for charts.
+fn run_nominal(param: &Parameter, dir: &Path) -> Result<FlightData> {
     let (time_log, state_log) = solve_trajectory(param);
     if time_log.is_empty() {
         bail!("Simulation returned no data.");
@@ -269,7 +274,16 @@ fn run_nominal(param: &Parameter, dir: &Path) -> Result<()> {
         &pos_soft,
         None,
     )?;
-    Ok(())
+
+    build_flight_data(
+        param,
+        &time_log,
+        &state_log,
+        apogee_idx,
+        &time_para,
+        &state_para,
+        &path_str(dir, "flight_data_log.csv")?,
+    )
 }
 
 /// Zip all `*_log.csv` and `*.kml` outputs, and return KML contents for map rendering.

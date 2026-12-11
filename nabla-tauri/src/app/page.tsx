@@ -26,7 +26,9 @@ import {
   Loader2,
   Trash2,
   Plus,
+  TrendingUp,
 } from "lucide-react";
+import FlightCharts, { type FlightData } from "@/components/charts/FlightCharts";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -61,6 +63,7 @@ interface SimulationResult {
   north_wind_points_traj: NorthWindPoint[];
   mag_dec?: number;
   total_impulse?: number;
+  flight_data?: FlightData | null;
 }
 
 type LogLevel = "info" | "success" | "error";
@@ -107,6 +110,7 @@ export default function Home() {
   const [totalImpulse, setTotalImpulse] = useState<number | null>(null);
   const [ignitionPos, setIgnitionPos] = useState<[number, number] | null>(null);
   const [lastResult, setLastResult] = useState<LastResult | null>(null);
+  const [flightData, setFlightData] = useState<FlightData | null>(null);
 
   const [activeTab, setActiveTab] = useState<string>("editor");
 
@@ -263,6 +267,16 @@ export default function Home() {
         setActiveTab("map");
       }
 
+      if (!isLoop) {
+        setFlightData(result.flight_data ?? null);
+        if (result.flight_data) {
+          const [t, alt] = result.flight_data.apogee;
+          log(`Apogee: ${alt.toFixed(1)} m at ${t.toFixed(2)} s`);
+        } else {
+          log("The simulation server is outdated: flight charts are unavailable. Update and restart nabla-server.", "error");
+        }
+      }
+
       const packed: LastResult = { bytes: Uint8Array.from(result.zip_bytes), isLoop };
       setLastResult(packed);
       await saveResult(packed);
@@ -312,6 +326,10 @@ export default function Home() {
             <TabsTrigger value="map" className="px-3">
               <MapIcon /> Flight Map
               {hasMap && <span className="size-1.5 rounded-full bg-primary" />}
+            </TabsTrigger>
+            <TabsTrigger value="charts" className="px-3">
+              <TrendingUp /> Charts
+              {flightData && <span className="size-1.5 rounded-full bg-primary" />}
             </TabsTrigger>
           </TabsList>
 
@@ -388,6 +406,25 @@ export default function Home() {
                   <div className="text-center">
                     <p className="text-sm font-medium text-foreground">No map data yet</p>
                     <p className="text-xs">Run a simulation to view the trajectory.</p>
+                  </div>
+                  <Button size="sm" onClick={() => runSimulation(false)} disabled={isSimulating}>
+                    <Play /> Run Nominal
+                  </Button>
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="charts" className="flex-1 min-h-0 rounded-lg border border-border bg-card overflow-hidden">
+              {flightData ? (
+                <FlightCharts data={flightData} />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-muted-foreground bg-muted/10">
+                  <div className="size-14 rounded-full bg-muted flex items-center justify-center">
+                    <TrendingUp className="w-6 h-6 text-muted-foreground/60" />
+                  </div>
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-foreground">No chart data yet</p>
+                    <p className="text-xs">Run a Nominal simulation to view flight charts.</p>
                   </div>
                   <Button size="sm" onClick={() => runSimulation(false)} disabled={isSimulating}>
                     <Play /> Run Nominal

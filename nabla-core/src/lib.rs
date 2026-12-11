@@ -23,6 +23,10 @@ pub mod solver;
 /// dispersion analysis outputs.
 pub mod post_process;
 
+/// The `flight_data` module derives chart quantities (body velocity,
+/// acceleration, dynamic pressure, angle of attack, ...) from a nominal run.
+pub mod flight_data;
+
 /// The `app` module provides a high-level, I/O-agnostic simulation runner
 /// shared by the GUI (Tauri) and web (nabla-server) backends.
 pub mod app;

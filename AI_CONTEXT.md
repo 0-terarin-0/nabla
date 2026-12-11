@@ -88,3 +88,11 @@
 - `nabla-lp` ディレクトリに Next.js (App Router) + Framer Motion を用いたモダンなランディングページを構築。
 - ヒーローセクションにアプリアイコン (`app-icon.png`) を配置し、Glowエフェクト等のリッチな演出を追加。メタデータ（タイトル、ファビコン）を正しく設定。
 - Cloudflare Pages への静的エクスポート (`output: "export"`) のため `next.config.ts` を修正し、`@opennextjs` によるビルド競合を解消して自動デプロイ環境を確立。
+
+### フライトチャート (Charts) タブの追加
+- `dynamics.rs`: `dynamics_trajectory` の内部を `evaluate_trajectory` に切り出し、中間量（対気速度・迎角α・横滑り角β・マッハ数・動圧・機体加速度）を `FlightVariables` として `flight_variables()` で取得可能に。運動方程式とグラフで同一の式を使う。
+- `flight_data.rs`（新規）: Nominal 実行のログ状態量から派生量を算出し、全点を `flight_data_log.csv` に出力（ZIPに同梱）。GUI 向けには最大約2000点に間引いた列指向の `FlightData`（燃焼終了時刻・頂点・パラシュート降下高度を含む）を `SimulationResult.flight_data` として返す。間引きでも頂点と燃焼終了前後のサンプルは保持。
+- GUI: 「Charts」タブ（`components/charts/`）。汎用 `LineChart`（SVG・依存追加なし、クロスヘア＋ツールチップ、マーカー、参照線、個別PNG保存）と `FlightCharts`（サマリ＋7グラフ: 高度-時間、高度-ダウンレンジ、機体速度XYZ、機体加速度XYZ[G]、動圧[kPa]、迎角/横滑り角、マッハ数、「Save all (PNG)」で一括画像化）。
+- 配色は miniQuabla の図に合わせ、燃焼中=オレンジ / 慣性飛行=青 / パラシュート=アクア、X/Y/Z は実線・破線・一点鎖線。PNG 出力で CSS 変数が解決されない問題を避けるため、テーマに応じた実色を直接指定。
+- 迎角・横滑り角は対気速度 1 m/s 未満のサンプルをグラフ上のみ非表示（射点上で幾何学的に不定なため。CSV には生値）。
+- `flight_data` を返さない古い nabla-server の場合はログにエラーを表示。

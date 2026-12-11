@@ -5,7 +5,36 @@ use nalgebra::{
 use crate::parachute::Parachute;
 use crate::parameter::Parameter;
 
+/// Intermediate quantities of the 6-DoF model at one state (for post-processing/plots).
+#[derive(Debug, Clone, Copy)]
+pub struct FlightVariables {
+    /// Air-relative velocity in the body frame [m/s].
+    pub vel_air_body: Vector3<f64>,
+    /// Angle of attack [rad].
+    pub alpha: f64,
+    /// Sideslip angle [rad].
+    pub beta: f64,
+    pub mach: f64,
+    /// Dynamic pressure [Pa].
+    pub dynamic_pressure: f64,
+    /// Time derivative of the body-frame velocity [m/s^2] (as integrated by the solver).
+    pub acc_body: Vector3<f64>,
+}
+
 pub fn dynamics_trajectory(time: f64, x: &DVector<f64>, param: &Parameter) -> DVector<f64> {
+    evaluate_trajectory(time, x, param).0
+}
+
+/// Evaluate the trajectory model at a logged state and return its intermediate quantities.
+pub fn flight_variables(time: f64, x: &DVector<f64>, param: &Parameter) -> FlightVariables {
+    evaluate_trajectory(time, x, param).1
+}
+
+fn evaluate_trajectory(
+    time: f64,
+    x: &DVector<f64>,
+    param: &Parameter,
+) -> (DVector<f64>, FlightVariables) {
     let pos = Vector3::new(x[0], x[1], x[2]);
     let vel = Vector3::new(x[3], x[4], x[5]);
 
@@ -106,7 +135,15 @@ pub fn dynamics_trajectory(time: f64, x: &DVector<f64>, param: &Parameter) -> DV
     dxdt.fixed_view_mut::<3, 1>(10, 0).copy_from(&omega_dot);
     dxdt[13] = mdot;
 
-    dxdt
+    let vars = FlightVariables {
+        vel_air_body,
+        alpha,
+        beta,
+        mach,
+        dynamic_pressure,
+        acc_body,
+    };
+    (dxdt, vars)
 }
 
 pub fn dynamics_parachute(
